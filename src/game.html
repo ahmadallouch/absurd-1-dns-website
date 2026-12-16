@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DNS Breaker</title>
+<style>
+  html, body { margin:0; height:100%; background:#0b0700; overflow:hidden; touch-action:none; }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+</style>
+</head>
+<body>
+<script>
+const D = "{{DOMAIN}}", GAME = `game.${D}`;
+const FG = "#ffb000", DIM = "#9c6c00", BG = "#0b0700";
+
+const doh = async name => {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=TXT`, { headers: { accept: "application/dns-json" } });
+  const j = await r.json();
+  return (j.Answer || []).map(a => a.data.replace(/^"|"$/g, "").replace(/" "/g, "")).join("");
+};
+let dns = null;
+try { if (parent !== window) dns = parent.resolve; } catch (e) {}
+dns = dns || doh;
+
+// The game holds no bounce logic. Every brick hit and paddle bounce is answered
+// by a TXT record under hit.game / bounce.game, cached for the record's TTL.
+const NAMES = [];
+for (const f of "lrtb") for (const sx of "pn") for (const sy of "pn") NAMES.push(`${f}.${sx}${sy}.hit.${GAME}`);
+for (let z = 0; z < 10; z++) NAMES.push(`${z}.bounce.${GAME}`);
+const table = {};
+let resolved = 0;
+
+async function loadTable() {
+  let n = 0;
+  await Promise.all(NAMES.map(async name => {
+    const v = await dns(name).catch(() => "");
+    if (v) table[name] = v;
+    resolved = ++n;
+  }));
+}
+
+async function loadLabels() {
+  const count = Number(((await dns(`meta.${GAME}`)).match(/count=(\d+)/) || [])[1]) || 0;
+  const parts = await Promise.all([...Array(count).keys()].map(i => dns(`c${i}.${GAME}`)));
+  return parts.join("");
+}
+
+const cv = document.createElement("canvas");
+document.body.appendChild(cv);
+const g = cv.getContext("2d");
+
+let W, H, bricks = [], paddle, ball, score = 0, lives = 3, state = "loading", text = "";
+const keys = {};
+
+function size() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function build() {
+  const bw = Math.max(64, Math.min(100, W / 10));
+  const cols = Math.floor((W - 40) / bw);
+  const ox = (W - cols * bw) / 2;
+  const src = text.length >= 8 ? text : "H4sIAAAAAAAAA";
+  bricks = [];
+  let k = 0;
+  for (let r = 0; r < 6; r++) {
+    for (let i = 0; i < cols; i++, k++) {
+      const at = (k * 8) % Math.max(1, src.length - 8);
+      bricks.push({ x: ox + i * bw + 3, y: 60 + r * 26, w: bw - 6, h: 20, s: src.substr(at, 8), alive: true });
+    }
+  }
+}
+
+function reset() {
+  paddle = { w: Math.max(80, W / 9), h: 10, x: W / 2, y: H - 40 };
+  ball = { x: W / 2, y: H - 60, vx: 0, vy: 0, r: 5 };
+  if (state !== "loading") state = "ready";
+}
+
+function restart() { score = 0; lives = 3; build(); reset(); }
+
+function launch() {
+  const sp = Math.max(320, H * 0.6);
+  const a = -Math.PI / 2 + (Math.random() * 0.6 - 0.3);
+  ball.vx = Math.cos(a) * sp; ball.vy = Math.sin(a) * sp;
+  state = "play";
+}
+
+function update(dt) {
+  const p = paddle;
+  if (keys.ArrowLeft) p.x -= 700 * dt;
+  if (keys.ArrowRight) p.x += 700 * dt;
+  p.x = Math.max(p.w / 2, Math.min(W - p.w / 2, p.x));
+
+  if (state === "ready" || state === "loading") { ball.x = p.x; ball.y = p.y - ball.r - 1; return; }
+  if (state !== "play") return;
+
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+  if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+  if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+
+  if (ball.vy > 0 && ball.y + ball.r >= p.y && ball.y - ball.r <= p.y + p.h &&
+      ball.x >= p.x - p.w / 2 && ball.x <= p.x + p.w / 2) {
+    const z = Math.min(9, Math.max(0, Math.floor((ball.x - (p.x - p.w / 2)) / p.w * 10)));
+    const ans = table[`${z}.bounce.${GAME}`];
+    if (ans) {
+      const deg = Number(ans.match(/a=(-?\d+)/)[1]);
+      const sp = Math.min(Math.hypot(ball.vx, ball.vy) * 1.02, 900);
+      const a = -Math.PI / 2 + deg * Math.PI / 180;
+      ball.vx = Math.cos(a) * sp; ball.vy = Math.sin(a) * sp;
+      ball.y = p.y - ball.r;
+    }
+  }
+
+  if (ball.y > H + 20) {
+    lives--;
+    if (lives <= 0) state = "over"; else reset();
+    return;
+  }
+
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+      const ox = Math.min(ball.x + ball.r - b.x, b.x + b.w - (ball.x - ball.r));
+      const oy = Math.min(ball.y + ball.r - b.y, b.y + b.h - (ball.y - ball.r));
+      const face = ox < oy ? (ball.x < b.x + b.w / 2 ? "l" : "r") : (ball.y < b.y + b.h / 2 ? "t" : "b");
+      const ans = table[`${face}.${ball.vx > 0 ? "p" : "n"}${ball.vy > 0 ? "p" : "n"}.hit.${GAME}`];
+      if (!ans) continue;
+      const m = ans.match(/vx=(-?1) vy=(-?1)/);
+      ball.vx = Math.abs(ball.vx) * Number(m[1]);
+      ball.vy = Math.abs(ball.vy) * Number(m[2]);
+      b.alive = false;
+      score += 10;
+      break;
+    }
+  }
+  if (bricks.every(b => !b.alive)) state = "won";
+}
+
+function draw() {
+  g.fillStyle = BG; g.fillRect(0, 0, W, H);
+  g.shadowColor = "rgba(255,176,0,.55)"; g.shadowBlur = 6;
+  g.font = "12px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    g.strokeStyle = FG; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    g.fillStyle = FG; g.fillText(b.s, b.x + b.w / 2, b.y + b.h / 2 + 1);
+  }
+
+  g.fillStyle = FG;
+  g.fillRect(paddle.x - paddle.w / 2, paddle.y, paddle.w, paddle.h);
+  g.fillRect(ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+
+  g.fillStyle = DIM; g.textAlign = "left";
+  g.fillText(`score ${score}   lives ${lives}`, 20, 24);
+
+  const msg = {
+    loading: `resolving ${resolved}/${NAMES.length}`,
+    ready: "click to launch",
+    over: "game over. click to retry",
+    won: "cleared. click to play again"
+  }[state];
+  if (msg) { g.fillStyle = FG; g.textAlign = "center"; g.font = "16px monospace"; g.fillText(msg, W / 2, H * 0.62); }
+}
+
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min((t - last) / 1000, 0.033);
+  last = t;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+function press() {
+  if (state === "ready") launch();
+  else if (state === "over" || state === "won") restart();
+}
+
+addEventListener("pointermove", e => { if (paddle) paddle.x = e.clientX; });
+addEventListener("pointerdown", e => { if (paddle) paddle.x = e.clientX; press(); });
+addEventListener("keydown", e => {
+  keys[e.key] = true;
+  if (e.key === " ") press();
+  if (e.key === "Escape") parent.postMessage("close", "*");
+});
+addEventListener("keyup", e => { keys[e.key] = false; });
+addEventListener("resize", () => { size(); restart(); });
+
+size(); restart(); requestAnimationFrame(frame);
+
+Promise.all([loadTable(), loadLabels()]).then(([, labels]) => {
+  text = labels;
+  state = "ready";
+  restart();
+  setInterval(loadTable, 60000);
+});
+</script>
+</body>
+</html>

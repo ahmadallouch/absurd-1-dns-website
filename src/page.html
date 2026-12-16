@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{DOMAIN}}</title>
+<style>
+  :root { --fg:#ffb000; --dim:#9c6c00; --bg:#0b0700; --glow:0 0 6px rgba(255,176,0,.55); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body {
+    background:var(--bg); color:var(--fg); text-shadow:var(--glow);
+    font-family:"Cascadia Mono","SFMono-Regular",Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;
+    font-size:clamp(.8rem, 1.7vw, 1rem); line-height:1.55; overflow:hidden;
+  }
+  body::before {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:5;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75) 100%);
+  }
+  body::after {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:6;
+    background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px);
+  }
+
+  #term { height:100%; padding:clamp(1rem, 4vw, 3rem); overflow:auto; cursor:pointer; }
+  #log, #tail { white-space:pre-wrap; word-break:break-all; }
+  #log div, #tail div { min-height:1.55em; }
+  .p { color:var(--dim); }
+  .cursor { display:inline-block; width:.6em; height:1.1em; background:var(--fg); vertical-align:-.2em; animation:blink 1s infinite steps(1); }
+  @keyframes blink { 50% { opacity:0; } }
+
+  #page { display:none; margin:1.4rem 0 1.6rem; padding-left:1rem; border-left:2px solid var(--dim); }
+  #page.on { display:block; }
+  #page h1 { font-size:clamp(2rem, 6vw, 3.6rem); line-height:1; letter-spacing:.03em; }
+  #page .role { margin-top:.4rem; color:var(--dim); }
+  #page .note { margin-top:1.2rem; max-width:60ch; }
+
+  footer { display:none; position:fixed; left:0; right:0; bottom:0; padding:1rem clamp(1rem, 4vw, 3rem);
+           border-top:1px dashed var(--dim); background:var(--bg); font-size:.85rem; }
+  footer.on { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.6rem 2rem; }
+  footer .q { color:var(--dim); max-width:70ch; }
+  footer a { color:var(--fg); }
+  #term { padding-bottom:8rem; }
+  nav { margin-top:1.2rem; display:flex; flex-wrap:wrap; gap:.8rem; }
+  nav a, nav button {
+    font:inherit; text-transform:uppercase; text-decoration:none; cursor:pointer;
+    color:var(--fg); background:none; border:1px solid var(--fg); padding:.35rem .7rem; text-shadow:var(--glow);
+  }
+  nav a:hover, nav button:hover, nav a:focus-visible, nav button:focus-visible {
+    background:var(--fg); color:var(--bg); text-shadow:none; outline:none;
+  }
+
+  #game { position:fixed; inset:0; z-index:7; display:none; background:var(--bg); }
+  #game.open { display:block; }
+  #game iframe { width:100%; height:100%; border:0; display:block; }
+  #game button { position:absolute; top:.6rem; right:.8rem; font:inherit; font-size:.8rem; color:var(--dim);
+                 background:none; border:1px solid var(--dim); padding:.1rem .5rem; cursor:pointer; }
+
+  #rec { position:fixed; inset:0; z-index:3; display:none; place-items:center; background:rgba(0,0,0,.7); }
+  #rec.open { display:grid; }
+  .win { width:min(900px, 94vw); border:1px solid var(--fg); background:var(--bg); }
+  .title { display:flex; justify-content:space-between; align-items:center; padding:.4rem .7rem;
+           background:var(--fg); color:var(--bg); text-shadow:none; }
+  .title button { font:inherit; background:none; border:1px solid var(--bg); color:var(--bg); padding:0 .4rem; cursor:pointer; }
+  .status { padding:.6rem .8rem 0; font-size:.8rem; color:var(--dim); }
+  pre { padding:.8rem; max-height:60vh; overflow:auto; font:inherit; font-size:.78rem; line-height:1.45; white-space:pre-wrap; word-break:break-all; }
+
+  @media (prefers-reduced-motion: reduce) { .cursor { animation:none; } }
+</style>
+</head>
+<body>
+
+<div id="term">
+  <div id="log"></div>
+  <div id="page">
+    <h1>{{NAME}}</h1>
+    <p class="role">{{ROLE}}</p>
+    <p class="note">This site's content is being served and stored on TXT records only. Only {{WORKER_LINES}} lines are hosted on this worker.</p>
+    <nav>
+      <button id="play">[ play DNS Breaker ]</button>
+      <button id="open">[ view records ]</button>
+    </nav>
+  </div>
+  <div id="tail"></div>
+</div>
+
+<footer id="foot">
+  <p class="q">"The world stands on absurdities, and without them perhaps nothing at all would happen." -- Fyodor Dostoevsky, The Brothers Karamazov</p>
+  <p><a href="{{LINKEDIN}}" target="_blank" rel="noopener">linkedin</a> &middot; <a href="{{GITHUB}}" target="_blank" rel="noopener">github</a></p>
+</footer>
+
+<div id="game"><iframe title="DNS Breaker"></iframe><button id="quit">esc</button></div>
+
+<div id="rec" role="dialog" aria-modal="true" aria-labelledby="rectitle">
+  <div class="win">
+    <div class="title"><span id="rectitle">dig TXT *.{{DOMAIN}}</span><button id="close" aria-label="Close">X</button></div>
+    <div class="status" id="status"></div>
+    <pre id="records"></pre>
+  </div>
+</div>
+
+<script>
+const D = "{{DOMAIN}}", GAME = `game.${D}`, TTL = 60;
+
+const doh = async name => {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=TXT`, { headers: { accept: "application/dns-json" } });
+  const j = await r.json();
+  return (j.Answer || []).map(a => a.data.replace(/^"|"$/g, "").replace(/" "/g, "")).join("");
+};
+// loaded through the boot chain, stage 1 already defined the resolver
+const dns = window.resolve || doh;
+
+const $ = id => document.getElementById(id);
+
+async function chunks(zone) {
+  const n = Number(((await dns(`meta.${zone}`)).match(/count=(\d+)/) || [])[1]) || 0;
+  return Promise.all([...Array(n).keys()].map(i => dns(`c${i}.${zone}`)));
+}
+
+async function inflate(b64) {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+
+const PHYSICS = [];
+for (const f of "lrtb") for (const sx of "pn") for (const sy of "pn") PHYSICS.push(`${f}.${sx}${sy}.hit.${GAME}`);
+for (let z = 0; z < 10; z++) PHYSICS.push(`${z}.bounce.${GAME}`);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("term").addEventListener("click", () => { fast = true; });
+window.addEventListener("keydown", () => { fast = true; }, { once: true });
+
+function line(box, text) {
+  const el = document.createElement("div");
+  el.textContent = text;
+  box.appendChild(el);
+  return el;
+}
+
+async function type(box, cmd) {
+  const el = line(box, "");
+  el.innerHTML = '<span class="p">$ </span>';
+  const txt = document.createTextNode("");
+  el.appendChild(txt);
+  for (const ch of cmd) {
+    txt.data += ch;
+    if (!fast) await sleep(5 + Math.random() * 9);
+  }
+  if (!fast) await sleep(120);
+}
+
+const prompt = () => { $("tail").innerHTML = '<div><span class="p">$ </span><span class="cursor"></span></div>'; };
+const fetchCmd = (n, zone) => `for i in $(seq 0 ${n - 1}); do dig +short TXT c$i.${zone}; done | tr -d '" \\n' | base64 -d | gunzip`;
+
+(async () => {
+  const [boot, page] = await Promise.all([dns(`boot.${D}`), chunks(D)]);
+  const log = $("log");
+  await type(log, `dig +short A origin.${D}`);
+  if (!fast) await sleep(180);
+  line(log, "");
+  await type(log, `dig +short TXT boot.${D}`);
+  if (!fast) await sleep(150);
+  line(log, `"${boot.slice(0, 72)}..."`);
+  await type(log, fetchCmd(page.length, D));
+  if (!fast) await sleep(200);
+  $("page").classList.add("on");
+  $("foot").classList.add("on");
+  prompt();
+})();
+
+const game = $("game"), frame = game.querySelector("iframe");
+const closeGame = () => { game.classList.remove("open"); frame.srcdoc = ""; prompt(); };
+
+$("play").addEventListener("click", async e => {
+  e.stopPropagation();
+  const g = await chunks(GAME);
+  const tail = $("tail");
+  tail.innerHTML = "";
+  fast = false;
+  await type(tail, `${fetchCmd(g.length, GAME)} > dns-breaker.html && open dns-breaker.html`);
+  frame.srcdoc = await inflate(g.join(""));
+  game.classList.add("open");
+  frame.onload = () => frame.focus();
+});
+$("quit").addEventListener("click", closeGame);
+window.addEventListener("message", e => { if (e.data === "close") closeGame(); });
+
+// DNS stores TXT values as 255-char strings
+const txtStrings = v => (v.match(/.{1,255}/g) || [""]).map(s => `"${s}"`).join(" ");
+
+const rec = $("rec");
+$("open").addEventListener("click", async e => {
+  e.stopPropagation();
+  rec.classList.add("open");
+  $("close").focus();
+  $("status").textContent = window.RESOLVER === "preview" ? "preview: records.json, not published yet" : `live from ${D}`;
+  const page = await chunks(D), g = await chunks(GAME);
+  const groups = [
+    ["stage 2 loader. the worker's stage 1 resolves this, base64-decodes it and runs it.", [`boot.${D}`]],
+    ["this page. gzipped, base64-encoded, split into 3,500-char records. meta holds the count.",
+      [`meta.${D}`, ...page.map((_, i) => `c${i}.${D}`)]],
+    ["DNS Breaker. same encoding as the page.", [`meta.${GAME}`, ...g.map((_, i) => `c${i}.${GAME}`)]],
+    ["brick hits. name = face hit (l/r/t/b) + ball direction (p/n). value = new direction.", PHYSICS.slice(0, 16)],
+    ["paddle bounces. name = paddle zone 0-9. value = launch angle in degrees.", PHYSICS.slice(16)]
+  ];
+  const all = groups.flatMap(([, n]) => n);
+  const values = Object.fromEntries(await Promise.all(all.map(async n => [n, await dns(n)])));
+  const w = Math.max(...all.map(n => n.length)) + 2;
+  $("records").textContent = groups.map(([label, names]) =>
+    `;; ${label}\n` + names.map(n => `${(n + ".").padEnd(w)} ${TTL} IN TXT ${txtStrings(values[n])}`).join("\n")
+  ).join("\n\n");
+});
+$("close").addEventListener("click", () => rec.classList.remove("open"));
+rec.addEventListener("click", e => { if (e.target === rec) rec.classList.remove("open"); });
+window.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  rec.classList.remove("open");
+  if (game.classList.contains("open")) closeGame();
+});
+</script>
+</body>
+</html>
