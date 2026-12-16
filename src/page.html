@@ -198,7 +198,7 @@ $("open").addEventListener("click", async e => {
   const page = await chunks(D), g = await chunks(GAME);
   const groups = [
     ["stage 2 loader. the worker's stage 1 resolves this, base64-decodes it and runs it.", [`boot.${D}`]],
-    ["this page. gzipped, base64-encoded, split into 3,500-char records. meta holds the count.",
+    ["this page. gzipped, base64-encoded, split into 2,000-char records. meta holds the count.",
       [`meta.${D}`, ...page.map((_, i) => `c${i}.${D}`)]],
     ["DNS Breaker. same encoding as the page.", [`meta.${GAME}`, ...g.map((_, i) => `c${i}.${GAME}`)]],
     ["brick hits. name = face hit (l/r/t/b) + ball direction (p/n). value = new direction.", PHYSICS.slice(0, 16)],

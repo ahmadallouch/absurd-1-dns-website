@@ -19,12 +19,12 @@ flowchart LR
 
 1. **The server is basically empty.** The Cloudflare Worker is 13 lines. It sends back a tiny loader and nothing else.
 2. **The loader asks DNS for the rest.** Your browser looks up `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next bit of code.
-3. **The page is chopped into DNS records.** The real HTML is gzipped, base64'd and split into 3,500-character chunks (`c0`, `c1`, ...). The browser fetches them all, glues them back together, unzips, and renders.
+3. **The page is chopped into DNS records.** The real HTML is gzipped, base64'd and split into 2,000-character chunks (`c0`, `c1`, `c2`). The browser fetches them all, glues them back together, unzips, and renders.
 
 You can do the same thing from a terminal:
 
 ```bash
-for i in 0 1; do dig +short TXT c$i.dns.ahmadallouch.com; done | tr -d '" \n' | base64 -d | gunzip
+for i in 0 1 2; do dig +short TXT c$i.dns.ahmadallouch.com; done | tr -d '" \n' | base64 -d | gunzip
 ```
 
 ## The game is worse
@@ -40,6 +40,10 @@ Every time the ball hits a brick or the paddle, the answer comes from a DNS reco
 
 Change a DNS record and the physics change for everyone within 60 seconds. Is that useful? No.
 
+## Fun fact
+
+A single DNS text string maxes out at 255 characters, so every chunk is really a stack of 255-char strings that DNS hands back together. Cloudflare's API also quietly rejected some 3,500-char chunks with "unknown error", which is why the chunks are 2,000 now.
+
 ## Run it yourself
 
 ```bash
@@ -48,7 +52,7 @@ open dist/preview.html      # local preview, DNS faked from records.json
 ```
 
 ```bash
-cd terraform && terraform init && terraform apply -var zone_id=YOUR_ZONE_ID   # 33 TXT records
+cd terraform && terraform init && terraform apply -var zone_id=YOUR_ZONE_ID   # 34 TXT records
 ```
 
 ```bash

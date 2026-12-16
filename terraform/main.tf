@@ -21,6 +21,8 @@ resource "cloudflare_dns_record" "txt" {
   zone_id = var.zone_id
   name    = each.key
   type    = "TXT"
-  content = each.value
+  # TXT strings max out at 255 chars, so send long values as several quoted strings
+  content = join(" ", [for i in range(0, length(each.value), 255) : "\"${substr(each.value, i, 255)}\""])
+  comment = "absurd-dns"
   ttl     = 60
 }

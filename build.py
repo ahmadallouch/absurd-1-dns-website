@@ -7,7 +7,7 @@ CFG = {
     "linkedin": "https://www.linkedin.com/in/ahmad-allouch",
     "github":   "https://github.com/ahmadallouch",
 }
-CHUNK = 3500  # Cloudflare caps a record at 4,096 bytes on the wire
+CHUNK = 2000  # Cloudflare's API rejects some TXT values well under its documented limit
 ANGLES = [-60, -46, -32, -18, -6, 6, 18, 32, 46, 60]
 
 root = pathlib.Path(__file__).parent
