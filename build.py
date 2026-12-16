@@ -1,7 +1,7 @@
 import base64, gzip, json, pathlib
 
 CFG = {
-    "domain":   "site.ahmad.dev",
+    "domain":   "dns.ahmadallouch.com",
     "name":     "AHMAD",
     "role":     "platform / infrastructure engineer",
     "linkedin": "https://www.linkedin.com/in/YOUR-HANDLE",

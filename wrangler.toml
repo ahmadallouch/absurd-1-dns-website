@@ -1,0 +1,8 @@
+name = "absurd-dns"
+main = "dist/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[[routes]]
+pattern = "dns.ahmadallouch.com"
+custom_domain = true

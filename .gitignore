@@ -1,0 +1,4 @@
+dist/preview.html
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/*.tfstate*
