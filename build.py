@@ -4,7 +4,7 @@ CFG = {
     "domain":   "dns.ahmadallouch.com",
     "name":     "AHMAD",
     "role":     "platform / infrastructure engineer",
-    "linkedin": "https://www.linkedin.com/in/YOUR-HANDLE",
+    "linkedin": "https://www.linkedin.com/in/ahmad-allouch",
     "github":   "https://github.com/ahmadallouch",
 }
 CHUNK = 3500  # Cloudflare caps a record at 4,096 bytes on the wire
