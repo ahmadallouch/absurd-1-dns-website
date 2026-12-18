@@ -10,15 +10,15 @@ But DNS also has **TXT records**, little text notes you can attach to any domain
 
 ```mermaid
 flowchart LR
-    A[Your browser] -->|1. GET dns.ahmadallouch.com| W[Worker<br/>13 lines]
+    A[Your browser] -->|1. GET dns.ahmadallouch.com| W[Worker<br/>28 lines]
     W -->|tiny bootloader| A
     A -->|2. DNS-over-HTTPS| R[(TXT records)]
     R -->|boot, c0, c1...| A
     A -->|3. glue + base64 decode + gunzip| P[The page]
 ```
 
-1. **The server is basically empty.** The Cloudflare Worker is 13 lines. It sends back a tiny loader and nothing else.
-2. **The loader asks DNS for the rest.** Your browser looks up `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next bit of code.
+1. **The server is basically empty.** The Cloudflare Worker is 28 lines. It sends back a tiny loader and holds none of the site.
+2. **The loader asks DNS for the rest.** Your browser looks up `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next bit of code. If your network blocks Cloudflare's DNS, it tries Google's, and if that's blocked too, the Worker relays the lookup. It only relays this site's records.
 3. **The page is chopped into DNS records.** The real HTML is gzipped, base64'd and split into 2,000-character chunks (`c0`, `c1`, `c2`). The browser fetches them all, glues them back together, unzips, and renders.
 
 You can do the same thing from a terminal:
@@ -56,7 +56,7 @@ cd terraform && terraform init && terraform apply -var zone_id=YOUR_ZONE_ID   # 
 ```
 
 ```bash
-npx wrangler deploy         # the 13-line Worker on dns.ahmadallouch.com
+npx wrangler deploy         # the 28-line Worker on dns.ahmadallouch.com
 ```
 
 ```

@@ -41,7 +41,13 @@ escaped = stage1.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
 worker = (
     f"const STAGE1 = `{escaped}`;\n\n"
     "export default {\n"
-    "  fetch: () => new Response(STAGE1, { headers: { \"content-type\": \"text/html; charset=utf-8\" } })\n"
+    "  fetch(req) {\n"
+    "    const u = new URL(req.url), name = u.searchParams.get(\"name\") || \"\";\n"
+    "    // DNS relay for networks that block public DoH: TXT lookups under this site only\n"
+    f"    if (u.pathname === \"/dns-query\" && name.endsWith(\"{CFG['domain']}\"))\n"
+    "      return fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, { headers: { accept: \"application/dns-json\" } });\n"
+    "    return new Response(STAGE1, { headers: { \"content-type\": \"text/html; charset=utf-8\" } });\n"
+    "  }\n"
     "};\n"
 )
 
