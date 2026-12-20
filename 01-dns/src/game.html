@@ -15,17 +15,8 @@
 const D = "{{DOMAIN}}", GAME = `game.${D}`;
 const FG = "#ffb000", DIM = "#9c6c00", BG = "#0b0700";
 
-const doh = async name => {
-  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=TXT`, { headers: { accept: "application/dns-json" } });
-  const j = await r.json();
-  return (j.Answer || []).map(a => a.data.replace(/^"|"$/g, "").replace(/" "/g, "")).join("");
-};
-let dns = null;
-try { if (parent !== window) dns = parent.resolve; } catch (e) {}
-dns = dns || doh;
+const dns = parent.resolve;
 
-// The game holds no bounce logic. Every brick hit and paddle bounce is answered
-// by a TXT record under hit.game / bounce.game, cached for the record's TTL.
 const NAMES = [];
 for (const f of "lrtb") for (const sx of "pn") for (const sy of "pn") NAMES.push(`${f}.${sx}${sy}.hit.${GAME}`);
 for (let z = 0; z < 10; z++) NAMES.push(`${z}.bounce.${GAME}`);

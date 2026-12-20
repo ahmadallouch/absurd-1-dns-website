@@ -102,13 +102,7 @@
 <script>
 const D = "{{DOMAIN}}", GAME = `game.${D}`, TTL = 60;
 
-const doh = async name => {
-  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=TXT`, { headers: { accept: "application/dns-json" } });
-  const j = await r.json();
-  return (j.Answer || []).map(a => a.data.replace(/^"|"$/g, "").replace(/" "/g, "")).join("");
-};
-// loaded through the boot chain, stage 1 already defined the resolver
-const dns = window.resolve || doh;
+const dns = window.resolve;
 
 const $ = id => document.getElementById(id);
 
@@ -186,7 +180,6 @@ $("play").addEventListener("click", async e => {
 $("quit").addEventListener("click", closeGame);
 window.addEventListener("message", e => { if (e.data === "close") closeGame(); });
 
-// DNS stores TXT values as 255-char strings
 const txtStrings = v => (v.match(/.{1,255}/g) || [""]).map(s => `"${s}"`).join(" ");
 
 const rec = $("rec");
