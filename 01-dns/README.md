@@ -4,9 +4,7 @@
 
 **Live:** [dns.ahmadallouch.com](https://dns.ahmadallouch.com)
 
-DNS is the internet's phone book. It turns `google.com` into an IP address. It also has **TXT records**: little text notes attached to a domain name, normally used to prove you own it.
-
-I stored an entire website in them. And a game.
+DNS maps names to IP addresses. It also supports TXT records, free-form text normally used to verify domain ownership. This site is stored in them, along with a game.
 
 ## How it works
 
@@ -19,9 +17,11 @@ flowchart LR
     A -->|3. join, base64 decode, gunzip| P[The site]
 ```
 
-1. **The server is basically empty.** The Worker is 14 lines and sends back a tiny loader. None of the site lives there.
-2. **The loader asks DNS for the rest.** It looks up `boot.dns.ahmadallouch.com`, which holds the next bit of code.
-3. **The site is chopped into DNS records.** The HTML is gzipped, base64'd and split into 2,000-character chunks. The browser fetches them, glues them together, unzips, and renders.
+1. The Worker is 14 lines. It returns a small loader and nothing else.
+2. The loader resolves `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next script.
+3. The script fetches `c0` to `c2`: the site, gzipped, base64'd and split into 2,000-character TXT records. It joins them, decompresses, and writes the page.
+
+If a network blocks Cloudflare's resolver, the loader falls back to Google's, then to a relay on the Worker that only answers for this domain.
 
 Try it from a terminal:
 
@@ -31,14 +31,14 @@ for i in 0 1 2; do dig +short TXT c$i.dns.ahmadallouch.com; done | tr -d '" \n' 
 
 ## The game is worse
 
-**DNS Breaker** is a brick breaker, also loaded from DNS. It has no bounce physics. Every hit is a DNS lookup:
+DNS Breaker is a brick breaker, also loaded from DNS. It has no collision logic. Every bounce is a TXT lookup:
 
 | Record | Answer | Meaning |
 |---|---|---|
 | `t.pn.hit.game.dns.ahmadallouch.com` | `vx=1 vy=-1` | hit the top of a brick, new direction |
 | `4.bounce.game.dns.ahmadallouch.com` | `a=-6` | hit paddle zone 4, launch at -6° |
 
-Change a record and the physics change for everyone within 60 seconds.
+Edit a record and the physics change for every player within the 60 second TTL.
 
 ## Run it
 
