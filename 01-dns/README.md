@@ -31,7 +31,7 @@ for i in 0 1 2; do dig +short TXT c$i.dns.ahmadallouch.com; done | tr -d '" \n' 
 
 ## The game is worse
 
-DNS Breaker is a brick breaker, also loaded from DNS. It has no collision logic. Every bounce is a TXT lookup:
+DNS Breaker is a brick breaker, also loaded from DNS. It detects hits but has no bounce logic. Every bounce is a TXT lookup:
 
 | Record | Answer | Meaning |
 |---|---|---|
