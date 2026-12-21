@@ -10,16 +10,18 @@ DNS maps names to IP addresses. It also supports TXT records, free-form text nor
 
 ```mermaid
 flowchart LR
-    A[Browser] -->|1. GET /| W[Worker<br/>14 lines]
+    A[Browser] -->|1. GET /| W[Worker<br/>17 lines]
     W -->|tiny loader| A
     A -->|2. DNS-over-HTTPS| R[(TXT records)]
     R -->|boot, meta, c0-c2| A
     A -->|3. join, base64 decode, gunzip| P[The site]
 ```
 
-1. The Worker is 14 lines. It returns a small loader. None of the site lives there.
+1. The Worker is 17 lines. It returns a small loader. None of the site lives there.
 2. The loader resolves `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next script.
 3. The script reads `meta` for the chunk count, then fetches `c0` to `c2`: the site, gzipped, base64'd and split into 2,000-character TXT records. It joins them, decompresses, and writes the page.
+
+Link previews come from DNS too. Crawlers don't run JavaScript, so the Worker resolves `og.dns.ahmadallouch.com` (`title|description`) and adds the Open Graph tags to the loader before sending it.
 
 If a network blocks Cloudflare's resolver, the loader falls back to Google's, then to `/dns-query` on the Worker, a relay that only answers for this domain.
 

@@ -8,6 +8,7 @@ VARS = {
     "LINKEDIN": "https://www.linkedin.com/in/ahmad-allouch",
     "GITHUB": "https://github.com/ahmadallouch",
 }
+OG = "A website hosted in DNS|This site lives in DNS TXT records. So does this link preview. The server holds none of it."
 CHUNK = 2000
 ANGLES = [-60, -46, -32, -18, -6, 6, 18, 32, 46, 60]
 
@@ -48,7 +49,7 @@ VARS["WORKER_LINES"] = str(len(worker.splitlines()))
 
 game = f"game.{DOMAIN}"
 records = (
-    {f"boot.{DOMAIN}": base64.b64encode(render("boot.js").encode()).decode()}
+    {f"boot.{DOMAIN}": base64.b64encode(render("boot.js").encode()).decode(), f"og.{DOMAIN}": OG}
     | chunks(render("site.html"), DOMAIN)
     | chunks(render("game.html"), game)
     | physics(game)

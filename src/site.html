@@ -190,6 +190,7 @@ $("open").addEventListener("click", async e => {
   const page = await chunks(D), g = await chunks(GAME);
   const groups = [
     ["boot script. the worker's loader resolves this, base64-decodes it and runs it.", [`boot.${D}`]],
+    ["link preview. the worker reads this and adds og tags, since crawlers don't run JS. title|description.", [`og.${D}`]],
     ["this page. gzipped, base64-encoded, split into 2,000-char records. meta holds the count.",
       [`meta.${D}`, ...page.map((_, i) => `c${i}.${D}`)]],
     ["DNS Breaker. same encoding as the page.", [`meta.${GAME}`, ...g.map((_, i) => `c${i}.${GAME}`)]],
