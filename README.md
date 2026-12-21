@@ -13,15 +13,15 @@ flowchart LR
     A[Browser] -->|1. GET /| W[Worker<br/>14 lines]
     W -->|tiny loader| A
     A -->|2. DNS-over-HTTPS| R[(TXT records)]
-    R -->|boot, c0, c1, c2| A
+    R -->|boot, meta, c0-c2| A
     A -->|3. join, base64 decode, gunzip| P[The site]
 ```
 
-1. The Worker is 14 lines. It returns a small loader and nothing else.
+1. The Worker is 14 lines. It returns a small loader. None of the site lives there.
 2. The loader resolves `boot.dns.ahmadallouch.com` over DNS-over-HTTPS. That record holds the next script.
-3. The script fetches `c0` to `c2`: the site, gzipped, base64'd and split into 2,000-character TXT records. It joins them, decompresses, and writes the page.
+3. The script reads `meta` for the chunk count, then fetches `c0` to `c2`: the site, gzipped, base64'd and split into 2,000-character TXT records. It joins them, decompresses, and writes the page.
 
-If a network blocks Cloudflare's resolver, the loader falls back to Google's, then to a relay on the Worker that only answers for this domain.
+If a network blocks Cloudflare's resolver, the loader falls back to Google's, then to `/dns-query` on the Worker, a relay that only answers for this domain.
 
 Try it from a terminal:
 
@@ -38,7 +38,7 @@ DNS Breaker is a brick breaker, also loaded from DNS. It detects hits but has no
 | `t.pn.hit.game.dns.ahmadallouch.com` | `vx=1 vy=-1` | hit the top of a brick, new direction |
 | `4.bounce.game.dns.ahmadallouch.com` | `a=-6` | hit paddle zone 4, launch at -6° |
 
-Edit a record and the physics change for every player within the 60 second TTL.
+Edit a record and running games pick up the new physics within a couple of minutes (60 second TTL, 60 second refresh).
 
 ## Run it
 
@@ -57,3 +57,5 @@ npx wrangler deploy                                    # deploy the Worker
 | `src/boot.js` | Stored in DNS. Fetches the chunks and renders the site |
 | `src/site.html` | The site |
 | `src/game.html` | DNS Breaker |
+| `build.py` | Renders `src/` into `dist/` |
+| `terraform/main.tf` | Publishes `dist/records.json` as TXT records |

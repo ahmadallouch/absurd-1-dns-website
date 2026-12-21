@@ -36,8 +36,8 @@ def physics(zone):
                 vx = {"l": -1, "r": 1}.get(face, 1 if sx == "p" else -1)
                 vy = {"t": -1, "b": 1}.get(face, 1 if sy == "p" else -1)
                 records[f"{face}.{sx}{sy}.hit.{zone}"] = f"vx={vx} vy={vy}"
-    for zone_id, angle in enumerate(ANGLES):
-        records[f"{zone_id}.bounce.{zone}"] = f"a={angle}"
+    for i, angle in enumerate(ANGLES):
+        records[f"{i}.bounce.{zone}"] = f"a={angle}"
     return records
 
 
@@ -59,7 +59,7 @@ dist.mkdir(exist_ok=True)
 (dist / "worker.js").write_text(worker)
 (dist / "records.json").write_text(json.dumps(records, indent=2))
 (dist / "preview.html").write_text(
-    f"<script>const RECORDS = {json.dumps(records)}; window.resolve = async n => RECORDS[n] || \"\";</script>\n{loader}"
+    f"<script>const RECORDS = {json.dumps(records)}; window.RESOLVER = \"preview\"; window.resolve = async n => RECORDS[n] || \"\";</script>\n{loader}"
 )
 
 print(f"{len(records)} records, worker {VARS['WORKER_LINES']} lines")

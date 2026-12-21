@@ -75,7 +75,7 @@
   <div id="page">
     <h1>{{NAME}}</h1>
     <p class="role">{{ROLE}}</p>
-    <p class="note">This site's content is being served and stored on TXT records only. Only {{WORKER_LINES}} lines are hosted on this worker.</p>
+    <p class="note">This site is stored in DNS TXT records. The server is {{WORKER_LINES}} lines and holds none of it.</p>
     <nav>
       <button id="play">[ play DNS Breaker ]</button>
       <button id="open">[ view records ]</button>
@@ -101,7 +101,6 @@
 
 <script>
 const D = "{{DOMAIN}}", GAME = `game.${D}`, TTL = 60;
-
 const dns = window.resolve;
 
 const $ = id => document.getElementById(id);
@@ -190,7 +189,7 @@ $("open").addEventListener("click", async e => {
   $("status").textContent = window.RESOLVER === "preview" ? "preview: records.json, not published yet" : `live from ${D}`;
   const page = await chunks(D), g = await chunks(GAME);
   const groups = [
-    ["stage 2 loader. the worker's stage 1 resolves this, base64-decodes it and runs it.", [`boot.${D}`]],
+    ["boot script. the worker's loader resolves this, base64-decodes it and runs it.", [`boot.${D}`]],
     ["this page. gzipped, base64-encoded, split into 2,000-char records. meta holds the count.",
       [`meta.${D}`, ...page.map((_, i) => `c${i}.${D}`)]],
     ["DNS Breaker. same encoding as the page.", [`meta.${GAME}`, ...g.map((_, i) => `c${i}.${GAME}`)]],

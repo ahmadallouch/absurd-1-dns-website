@@ -4,7 +4,7 @@ export default {
   fetch(req) {
     const url = new URL(req.url);
     const name = url.searchParams.get("name") || "";
-    if (url.pathname === "/dns-query" && name.endsWith("{{DOMAIN}}")) {
+    if (url.pathname === "/dns-query" && name.endsWith(".{{DOMAIN}}")) {
       return fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, {
         headers: { accept: "application/dns-json" },
       });
