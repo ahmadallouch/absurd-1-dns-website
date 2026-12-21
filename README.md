@@ -1,6 +1,6 @@
 # A website hosted in DNS
 
-**Absurdity #1**, a series I post on [LinkedIn](https://www.linkedin.com/in/ahmad-allouch).
+**Absurdity #1**, a series I post on [LinkedIn](https://www.linkedin.com/in/ahmad-allouch). All entries: [absurd.ahmadallouch.com](https://absurd.ahmadallouch.com)
 
 **Live:** [dns.ahmadallouch.com](https://dns.ahmadallouch.com)
 
